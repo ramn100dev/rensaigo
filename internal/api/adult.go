@@ -1,25 +1,33 @@
 package api
 
-import "regexp"
+import (
+	"os"
+	"regexp"
+)
 
 // Contenido +18. Algunas extensiones traen dos sources: el normal y su versión +18 (misma web, mismo idioma;
 // p. ej. «Shadow Manga» y «Shadow Manga (+18)»). Se muestran como una sola tarjeta y la versión +18 solo se
-// activa si se permite (en los ajustes de la extensión o, por defecto, en «Contenido +18») y la normal está activa.
+// activa si se elige en los ajustes de la extensión (por defecto, no) y la normal está activa.
 
 var adultRe = regexp.MustCompile(`(?i)\+\s*18|18\s*\+|\bnsfw\b|\bhentai\b|\badult`)
 
-func (s *Server) adultAllowed() bool { return s.Cfg.Adult == "sí" }
+// adultFor: si la extensión de ese source (el normal) usa su versión +18 (se elige en sus ajustes).
+func (s *Server) adultFor(baseID string) bool { return s.St.Get("adult.src."+baseID, "") == "1" }
 
-// adultFor: si la extensión de ese source (el normal) usa su versión +18. Lo que se elija en sus ajustes manda;
-// si nunca se tocó, vale lo del ajuste general.
-func (s *Server) adultFor(baseID string) bool {
-	switch s.St.Get("adult.src."+baseID, "") {
-	case "1":
-		return true
-	case "0":
-		return false
+// migrateAdult: hasta la v0.2.1 había un ajuste general «Contenido +18» (cfg.adult / RENSAIGO_ADULT) que hacía de
+// valor por defecto. Quien lo tenía en «sí» conserva las versiones +18 de lo que ya tiene instalado. Se hace una vez.
+func (s *Server) migrateAdult() {
+	if s.St.Get("adult.migrated", "") == "1" {
+		return
 	}
-	return s.adultAllowed()
+	if s.St.Get("cfg.adult", os.Getenv("RENSAIGO_ADULT")) == "sí" {
+		for _, base := range s.adultSiblings() {
+			if s.St.Get("adult.src."+base, "") == "" {
+				s.St.Set("adult.src."+base, "1")
+			}
+		}
+	}
+	s.St.Set("adult.migrated", "1")
 }
 
 // adultOf: la versión +18 de un source normal ("" si no tiene).

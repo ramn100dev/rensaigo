@@ -84,9 +84,6 @@ func (s *Server) repoData(q, lang, js string) M {
 	like := "%" + strings.TrimSpace(q) + "%"
 	args := []any{like, like}
 	where := `(r.name LIKE ? OR r.pkg LIKE ?) AND e.pkg IS NULL`
-	if !s.adultAllowed() {
-		where += ` AND r.nsfw<>3`
-	}
 	if lang != "" { // las multidioma («all») también: suelen tener ese idioma
 		where += ` AND (r.lang=? OR r.lang='all')`
 		args = append(args, lang)

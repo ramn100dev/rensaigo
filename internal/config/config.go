@@ -47,7 +47,6 @@ type Config struct {
 	DefaultCat     string
 	PrefLang       string
 	UILang         string        // idioma de la interfaz: "en" o "es"
-	Adult          string        // "sí" permite contenido +18 (extensiones +18 y versiones +18 de las normales)
 	ExtUpdate      time.Duration // cada cuánto se actualiza el índice y las extensiones instaladas (0 = nunca)
 }
 
@@ -91,7 +90,6 @@ func Load() *Config {
 		HostAOT:         env("RENSAIGO_HOST_AOT", "0") == "1",
 		FlareSolverr:    os.Getenv("RENSAIGO_FLARESOLVERR_URL"),
 		CheckInterval:   envDur("RENSAIGO_CHECK_INTERVAL", 2*time.Hour),
-		Adult:           env("RENSAIGO_ADULT", "no"),
 		DLConcurrency:   envInt("RENSAIGO_DL_CONCURRENCY", 3),
 		PerSource:       envInt("RENSAIGO_DL_PER_SOURCE", 1),
 		PageConcurrency: envInt("RENSAIGO_PAGE_CONCURRENCY", 2),

@@ -72,6 +72,7 @@ func New(cfg *config.Config, st *store.Store, host *hostproc.Supervisor, repo *e
 	s := &Server{Cfg: cfg, St: st, Host: host, Repo: repo, Eng: eng, Thumbs: th, start: time.Now(),
 		importSlot: make(chan struct{}, 2)}
 	s.covInit()
+	s.migrateAdult()
 	s.ApplyAdult()
 	s.Trk = []track.Service{track.NewMAL(st), track.NewAniList(st), track.NewMangaDex(st, func() string { return s.Cfg.PrefLang })}
 	// la sesión del navegador sobrevive a los reinicios: el token se guarda (si no, cada actualización echaba fuera)
