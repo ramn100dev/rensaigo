@@ -139,3 +139,46 @@ func asJPEG(b []byte) []byte {
 	}
 	return out.Bytes()
 }
+
+// coverJPEG: la portada de la serie para los avisos, en el orden de la web (la oficial del servicio vinculado, el
+// cover.jpg de su carpeta o la primera página). nil si no hay ninguna o no cabe en un aviso (más de 5 MB).
+func (s *Server) coverJPEG(ctx context.Context, id int64) []byte {
+	var dir, cbz string
+	s.St.DB.QueryRow(`SELECT path FROM series WHERE id=?`, id).Scan(&dir)
+	s.St.DB.QueryRow(`SELECT cbz FROM chapter WHERE series_id=? AND state='downloaded' ORDER BY number LIMIT 1`, id).Scan(&cbz)
+	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	var paths []string
+	if p := s.trackCoverFile(cctx, id); p != "" {
+		paths = append(paths, p)
+	}
+	if dir != "" {
+		paths = append(paths, filepath.Join(dir, "cover.jpg"))
+	}
+	if cbz != "" {
+		if p, err := s.Thumbs.Get(cbz); err == nil {
+			paths = append(paths, p)
+		}
+	}
+	for _, p := range paths {
+		if st, err := os.Stat(p); err != nil || st.Size() > 5<<20 {
+			continue
+		}
+		if b, _ := os.ReadFile(p); b != nil {
+			if j := asJPEG(b); j != nil && len(j) <= 5<<20 {
+				return j
+			}
+		}
+	}
+	return nil
+}
+
+// wantsImage: si algún canal de avisos de capítulos sabe mandar la portada (para no leerla en balde).
+func (s *Server) wantsImage() bool {
+	for _, c := range s.channels() {
+		if c.Kind == "telegram" && c.Wants("chapters") {
+			return true
+		}
+	}
+	return false
+}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"rensaigo/internal/i18n"
@@ -36,6 +37,7 @@ type Msg struct {
 	Link  string `json:"url,omitempty"`
 	Kind  string `json:"kind"` // chapters | alerts | test
 	Level string `json:"level"`
+	Image []byte `json:"-"` // portada (JPEG); de momento solo la usa Telegram
 }
 
 func (c Channel) Wants(kind string) bool {
@@ -101,6 +103,8 @@ func (c Channel) Label() string {
 
 var client = &http.Client{Timeout: 20 * time.Second}
 
+var telegramAPI = "https://api.telegram.org" // los tests lo cambian
+
 // Send manda un mensaje a un canal.
 func Send(ctx context.Context, c Channel, m Msg) error {
 	var req *http.Request
@@ -120,7 +124,14 @@ func Send(ctx context.Context, c Channel, m Msg) error {
 		if m.Link != "" {
 			body += "\n<a href=\"" + htmlEsc(m.Link) + "\">Abrir</a>"
 		}
-		req, err = jsonReq("https://api.telegram.org/bot"+strings.TrimSpace(c.Token)+"/sendMessage", map[string]any{
+		api := telegramAPI + "/bot" + strings.TrimSpace(c.Token)
+		if len(m.Image) > 0 && len(body) <= 1024 { // con portada: foto con el texto al pie (máx. 1024 caracteres)
+			if err := telegramPhoto(ctx, api, c, m.Image, body); err == nil {
+				return nil
+			}
+			// si la foto falla (imagen rara, límite…), el aviso sale igual como texto
+		}
+		req, err = jsonReq(api+"/sendMessage", map[string]any{
 			"chat_id": strings.TrimSpace(c.Chat), "text": body, "parse_mode": "HTML", "disable_web_page_preview": true})
 	case "ntfy":
 		req, err = http.NewRequestWithContext(ctx, "POST", c.URL, strings.NewReader(text))
@@ -156,15 +167,37 @@ func Send(ctx context.Context, c Channel, m Msg) error {
 	if err != nil {
 		return err
 	}
+	return do(req, c.Token)
+}
+
+// telegramPhoto manda la imagen con sendPhoto (multipart) y el texto como pie.
+func telegramPhoto(ctx context.Context, api string, c Channel, img []byte, caption string) error {
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
+	w.WriteField("chat_id", strings.TrimSpace(c.Chat))
+	w.WriteField("caption", caption)
+	w.WriteField("parse_mode", "HTML")
+	f, _ := w.CreateFormFile("photo", "cover.jpg")
+	f.Write(img)
+	w.Close()
+	req, err := http.NewRequestWithContext(ctx, "POST", api+"/sendPhoto", &b)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	return do(req, c.Token)
+}
+
+func do(req *http.Request, token string) error {
 	req.Header.Set("User-Agent", "rensaigo")
 	resp, err := client.Do(req)
 	if err != nil {
-		return scrub(err, c.Token)
+		return scrub(err, token)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
-		return fmt.Errorf("respuesta %d: %s", resp.StatusCode, scrub(fmt.Errorf("%s", strings.TrimSpace(string(b))), c.Token))
+		return fmt.Errorf("respuesta %d: %s", resp.StatusCode, scrub(fmt.Errorf("%s", strings.TrimSpace(string(b))), token))
 	}
 	return nil
 }

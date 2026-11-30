@@ -134,6 +134,9 @@ func (s *Server) flushChapters(ctx context.Context) {
 		if base != "" {
 			m.Link = fmt.Sprintf("%s/library/%d", base, it.sid)
 		}
+		if s.wantsImage() {
+			m.Image = s.coverJPEG(ctx, it.sid)
+		}
 		s.broadcast(ctx, m)
 		return
 	}
@@ -251,7 +254,15 @@ func (s *Server) notifyAction(w http.ResponseWriter, r *http.Request) {
 	case "test":
 		if idx >= 0 {
 			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-			err := notify.Send(ctx, cs[idx], notify.Msg{Kind: "test", Level: "info", Title: "rensaigo", Text: i18n.T("Mensaje de prueba")})
+			m := notify.Msg{Kind: "test", Level: "info", Title: "rensaigo", Text: i18n.T("Mensaje de prueba")}
+			// Telegram: de ejemplo, un aviso como los de verdad con la última serie que bajó algo y su portada
+			var sid int64
+			var title string
+			if cs[idx].Kind == "telegram" && s.St.DB.QueryRow(`SELECT se.id, se.title FROM chapter c JOIN series se ON se.id=c.series_id
+				WHERE c.state='downloaded' ORDER BY c.created DESC, c.id DESC LIMIT 1`).Scan(&sid, &title) == nil {
+				m.Title, m.Text, m.Image = title, i18n.T("Mensaje de prueba: así llegan los capítulos nuevos"), s.coverJPEG(ctx, sid)
+			}
+			err := notify.Send(ctx, cs[idx], m)
 			cancel()
 			if err != nil {
 				fail(w, 502, err)

@@ -49,3 +49,41 @@ func TestSend(t *testing.T) {
 		t.Error("Wants")
 	}
 }
+
+// Telegram con portada: sendPhoto con el texto al pie; si la foto falla, el aviso sale igual como texto.
+func TestTelegramPhoto(t *testing.T) {
+	var calls []string
+	failPhoto := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.URL.Path)
+		if strings.HasSuffix(r.URL.Path, "/sendPhoto") {
+			if r.ParseMultipartForm(1<<20) != nil || r.FormValue("chat_id") != "42" || !strings.Contains(r.FormValue("caption"), "<b>Galaxias</b>") {
+				t.Errorf("sendPhoto mal formado")
+			}
+			if f, _, err := r.FormFile("photo"); err != nil {
+				t.Error("sin foto")
+			} else if b, _ := io.ReadAll(f); string(b) != "JPEG" {
+				t.Errorf("foto %q", b)
+			}
+			if failPhoto {
+				w.WriteHeader(400)
+			}
+		}
+	}))
+	defer srv.Close()
+	telegramAPI = srv.URL
+	defer func() { telegramAPI = "https://api.telegram.org" }()
+	c := Channel{Kind: "telegram", Token: "123:abc", Chat: "42"}
+	m := Msg{Title: "Galaxias", Text: "Nuevo: capítulo 36", Kind: "chapters", Image: []byte("JPEG")}
+	if err := Send(context.Background(), c, m); err != nil || len(calls) != 1 || calls[0] != "/bot123:abc/sendPhoto" {
+		t.Fatalf("con portada: %v %v", err, calls)
+	}
+	calls, failPhoto = nil, true
+	if err := Send(context.Background(), c, m); err != nil || len(calls) != 2 || calls[1] != "/bot123:abc/sendMessage" {
+		t.Fatalf("foto fallida: %v %v", err, calls)
+	}
+	calls, m.Image = nil, nil
+	if err := Send(context.Background(), c, m); err != nil || len(calls) != 1 || calls[0] != "/bot123:abc/sendMessage" {
+		t.Fatalf("sin portada: %v %v", err, calls)
+	}
+}

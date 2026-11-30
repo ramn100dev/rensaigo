@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+- Telegram notifications for new chapters of a single series now come with its cover (the official one from the
+  linked tracker, the folder's `cover.jpg` or the first page). If the photo can't be sent, the text message goes out
+  as before. The Telegram "test" button sends a sample notification with the cover of the latest downloaded series.
+
+**Changed**
+- Removed the global "+18 content" setting (`RENSAIGO_ADULT`). It only hid explicit extensions from Available and
+  never filtered series or chapters, which was misleading. Available now lists every extension, with a `+18` chip on
+  the explicit ones, and the separate +18 version of an extension (like Shadow Manga) is chosen in that extension's
+  settings (off by default). If you had it set to "sí", the +18 versions of the extensions you already have stay on.
+
 ## 0.2.1 — 2026-11-23
 
 Fixes reported by the first user migrating from Rensaiō (#1).
