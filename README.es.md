@@ -24,6 +24,10 @@ Es ligero: un **núcleo Go** siempre encendido (interfaz, API, SQLite, planifica
 decenas de MB de RAM. Los sources con Cloudflare pasan por un **FlareSolverr** externo; la imagen no lleva navegador.
 
 <p align="center">
+  <a href="docs/video/Rensaigo-PV.mp4"><img src="docs/img/pv.webp" alt="Ver el PV de Rensaigo" width="100%"></a>
+</p>
+<p align="center"><a href="docs/video/Rensaigo-PV.mp4">▶ Ver el PV de Rensaigo (40 s)</a></p>
+<p align="center">
   <img src="docs/img/library.webp" alt="Biblioteca" width="100%">
 </p>
 <p align="center">
