@@ -25,7 +25,7 @@ import (
 type Repo struct {
 	St          *store.Store
 	Host        *hostproc.Supervisor
-	URL         string // repo.json
+	URL         string // index.pb directo o repo.json antiguo
 	Fingerprint string // huella fijada del certificado firmante
 	Dir         string // donde se guardan los jars verificados
 	HTTP        *http.Client
@@ -50,32 +50,42 @@ func (r *Repo) get(ctx context.Context, u string, max int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, max))
 }
 
-// Refresh descarga repo.json e index.pb, comprueba que la huella declarada es la fijada y guarda el índice.
+// Refresh descarga el índice y guarda las extensiones. La URL puede ser el
+// index.pb directo (defecto actual: Keiyoushi retiró repo.json) o un repo.json
+// antiguo que apunte a index_v2, por compatibilidad con RENSAIGO_REPO_URL.
+// La garantía real es la huella fijada: se comprueba en el propio índice
+// (idx.SigningKey) y en la firma de cada jar (VerifyJar).
 func (r *Repo) Refresh(ctx context.Context) (int, error) {
-	raw, err := r.get(ctx, r.URL, 1<<20)
-	if err != nil {
-		return 0, err
+	indexURL := r.URL
+	repoName := "Keiyoushi"
+	if strings.HasSuffix(r.URL, "repo.json") {
+		raw, err := r.get(ctx, r.URL, 1<<20)
+		if err != nil {
+			return 0, err
+		}
+		var rj struct {
+			IndexV2 string `json:"index_v2"`
+			Meta    struct {
+				Name        string `json:"name"`
+				Fingerprint string `json:"signingKeyFingerprint"`
+			} `json:"meta"`
+		}
+		if err := json.Unmarshal(raw, &rj); err != nil {
+			return 0, fmt.Errorf("repo.json: %w", err)
+		}
+		if !strings.EqualFold(rj.Meta.Fingerprint, r.Fingerprint) {
+			return 0, i18n.Errorf("repo.json declara la huella %q y se esperaba %q: repositorio rechazado", rj.Meta.Fingerprint, r.Fingerprint)
+		}
+		iu, err := url.Parse(rj.IndexV2)
+		if err != nil || iu.Scheme != "https" {
+			return 0, i18n.Errorf("repo.json: index_v2 inválido")
+		}
+		indexURL = rj.IndexV2
+		if rj.Meta.Name != "" {
+			repoName = rj.Meta.Name
+		}
 	}
-	var rj struct {
-		IndexV2 string `json:"index_v2"`
-		Meta    struct {
-			Name        string `json:"name"`
-			Fingerprint string `json:"signingKeyFingerprint"`
-		} `json:"meta"`
-	}
-	if err := json.Unmarshal(raw, &rj); err != nil {
-		return 0, fmt.Errorf("repo.json: %w", err)
-	}
-	// repo.json NO va firmado: lo único que se puede comprobar es que declara la huella que esperamos.
-	// La garantía real es la firma de cada jar contra esa huella fijada (VerifyJar).
-	if !strings.EqualFold(rj.Meta.Fingerprint, r.Fingerprint) {
-		return 0, i18n.Errorf("repo.json declara la huella %q y se esperaba %q: repositorio rechazado", rj.Meta.Fingerprint, r.Fingerprint)
-	}
-	iu, err := url.Parse(rj.IndexV2)
-	if err != nil || iu.Scheme != "https" {
-		return 0, i18n.Errorf("repo.json: index_v2 inválido")
-	}
-	gz, err := r.get(ctx, rj.IndexV2, 16<<20)
+	gz, err := r.get(ctx, indexURL, 16<<20)
 	if err != nil {
 		return 0, err
 	}
@@ -99,7 +109,7 @@ func (r *Repo) Refresh(ctx context.Context) (int, error) {
 	// release-assets.json: hash de CONTENIDO por paquete (independiente de versión y firma; no es el sha256 del jar).
 	// Se guarda para detectar cambios de contenido; si no se puede bajar, se sigue sin él.
 	hashes := map[string]string{}
-	if b, err := r.get(ctx, strings.TrimSuffix(r.URL, "repo.json")+"release-assets.json", 8<<20); err == nil {
+	if b, err := r.get(ctx, strings.TrimSuffix(strings.TrimSuffix(r.URL, "repo.json"), "index.pb")+"release-assets.json", 8<<20); err == nil {
 		json.Unmarshal(b, &hashes)
 	}
 	tx, err := r.St.DB.Begin()
@@ -132,7 +142,7 @@ func (r *Repo) Refresh(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	r.St.Set("repo_refreshed", fmt.Sprint(time.Now().Unix()))
-	r.St.Set("repo_name", rj.Meta.Name)
+	r.St.Set("repo_name", repoName)
 	return len(idx.Extensions), nil
 }
 

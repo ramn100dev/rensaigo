@@ -18,7 +18,7 @@ type Config struct {
 	Password    string // vacío = sin autenticación
 	MemLimitMiB int    // GOMEMLIMIT por defecto si no viene del entorno
 
-	RepoURL         string // repo.json de Keiyoushi
+	RepoURL         string // index.pb de Keiyoushi (o repo.json antiguo)
 	RepoFingerprint string // huella SHA-256 del certificado que firma los jars (se fija; no se confía en lo que diga la red)
 
 	HostCmd       string // comando completo del host; vacío = se compone con HostJava/HostJar/HostXmx
@@ -76,7 +76,7 @@ func Load() *Config {
 		LibraryDir:      env("RENSAIGO_LIBRARY", "/library"),
 		Password:        os.Getenv("RENSAIGO_PASSWORD"),
 		MemLimitMiB:     envInt("RENSAIGO_MEMLIMIT_MIB", 24),
-		RepoURL:         env("RENSAIGO_REPO_URL", "https://raw.githubusercontent.com/keiyoushi/extensions/repo/repo.json"),
+		RepoURL:         env("RENSAIGO_REPO_URL", "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb"),
 		RepoFingerprint: env("RENSAIGO_REPO_FINGERPRINT", "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2"),
 		HostCmd:         os.Getenv("RENSAIGO_HOST_CMD"),
 		HostJava:        env("RENSAIGO_HOST_JAVA", "/opt/jre/bin/java"),
