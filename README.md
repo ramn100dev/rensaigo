@@ -24,9 +24,9 @@ that runs the extensions **only while there is work** and then shuts down. Idle 
 Cloudflare-protected sources go through an external **FlareSolverr**; the image ships no browser.
 
 <p align="center">
-  <a href="docs/video/Rensaigo-PV.mp4"><img src="docs/img/pv.webp" alt="Watch the Rensaigo PV" width="100%"></a>
+  <a href="docs/video/Rensaigo-PV-EN.mp4"><img src="docs/img/pv-en.webp" alt="Watch the Rensaigo PV" width="100%"></a>
 </p>
-<p align="center"><a href="docs/video/Rensaigo-PV.mp4">▶ Watch the Rensaigo PV (40 s)</a></p>
+<p align="center"><a href="docs/video/Rensaigo-PV-EN.mp4">▶ Watch the Rensaigo PV (40 s)</a></p>
 <p align="center">
   <img src="docs/img/library.webp" alt="Library" width="100%">
 </p>
